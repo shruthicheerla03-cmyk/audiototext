@@ -11,7 +11,7 @@ export default function LoginPage() {
 
   const submit = (event) => {
     event.preventDefault()
-    setMessage('Sign-in is a visual preview. Connect an authentication service to enable accounts.')
+    window.location.assign('/workspace')
   }
 
   return <main className="login-page">
@@ -47,6 +47,7 @@ export default function LoginPage() {
 
           <label className="remember-row"><input type="checkbox" name="remember" /><span>Keep me signed in</span></label>
           <button className="login-submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
+          <p className="login-demo-note">Preview access: credentials are not verified yet.</p>
           {message && <p className="login-message" role="status">{message}</p>}
         </form>
 

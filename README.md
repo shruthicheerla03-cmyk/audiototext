@@ -10,7 +10,7 @@ Open this `transcript-studio` folder in VS Code. In a Git Bash terminal, start t
 npm run dev
 ```
 
-The login design is the landing page at `http://localhost:5173/`. The existing transcript dashboard remains available at `http://localhost:5173/workspace`. The sign-in form is a frontend preview; account authentication is not connected yet.
+The login design is the landing page at `http://localhost:5173/`. Submitting the form opens the existing transcript dashboard at `http://localhost:5173/workspace`. This is preview access only: credentials are not verified because account authentication is not connected yet.
 
 In a second terminal, set up and run the API using the exact PowerShell commands in [backend/README.md](backend/README.md). Its Python virtual environment includes FFmpeg. The initial Whisper model download happens on the first upload.
 
