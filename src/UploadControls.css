@@ -1,0 +1,5 @@
+.upload-tools{display:flex;align-items:center;gap:8px}
+.upload-tools select{height:38px;max-width:148px;border:1px solid #e8e6ed;background:#fff;border-radius:7px;padding:0 9px;color:#696875;font:500 11px 'DM Sans',sans-serif;outline:0}
+.upload-tools select:focus{border-color:#9a90e7}
+.upload-limit{font-size:10px;color:#7569cc;white-space:nowrap}
+@media(max-width:760px){.upload-tools{gap:6px}.upload-tools select{max-width:115px}.upload-tools .primary-btn{padding:10px;font-size:11px}}
