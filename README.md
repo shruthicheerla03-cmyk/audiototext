@@ -10,6 +10,8 @@ Open this `transcript-studio` folder in VS Code. In a Git Bash terminal, start t
 npm run dev
 ```
 
+The login design is the landing page at `http://localhost:5173/`. The existing transcript dashboard remains available at `http://localhost:5173/workspace`. The sign-in form is a frontend preview; account authentication is not connected yet.
+
 In a second terminal, set up and run the API using the exact PowerShell commands in [backend/README.md](backend/README.md). Its Python virtual environment includes FFmpeg. The initial Whisper model download happens on the first upload.
 
 The frontend defaults to `http://localhost:8000`. Change the API URL under **Settings** if needed. The upload control accepts common audio/video formats supported by the backend. Search filters transcript titles and content returned by the API. Transcripts are kept locally in the UI for the current session; persistent AWS storage is intentionally not part of this phase.

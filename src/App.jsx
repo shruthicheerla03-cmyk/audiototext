@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
 import './UploadControls.css'
+import LoginPage from './LoginPage.jsx'
 
 const initial = [
   { id: 'TR-2048', name: 'Product strategy sync', date: 'Today, 10:42 AM', duration: '32:18', status: 'Ready', text: 'We should focus on making onboarding simpler. The team agreed to test the new activation flow with a small group next week and review the results on Friday.' },
@@ -19,7 +20,7 @@ function Icon({ name }) {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
 }
 
-export default function App() {
+function Workspace() {
   const [page, setPage] = useState('Overview')
   const [records, setRecords] = useState(initial)
   const [selected, setSelected] = useState(initial[0])
@@ -71,4 +72,8 @@ export default function App() {
     {page==='Transcripts'&&<><div className="page-title library-title"><div><div className="eyebrow">YOUR LIBRARY</div><h1>Transcripts</h1><p>Every conversation, all in one place.</p></div><div className="upload-tools"><select aria-label="Transcription language" value={language} onChange={e=>{setLanguage(e.target.value);localStorage.setItem('saywise-language',e.target.value)}}>{languages.map(([code,name])=><option key={code} value={code}>{name}</option>)}</select>{language==='te'&&<small className="upload-limit">First 30 sec only</small>}<label className="primary-btn"><Icon name="upload"/> Upload audio<input type="file" accept="audio/*,video/*" onChange={e=>chooseFile(e.target.files?.[0])}/></label></div></div><div className="library-layout"><div className="library-list"><div className="list-toolbar"><div className="search-inline"><Icon name="search"/><input placeholder="Filter transcripts" value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="filter-btn">☷ Filter</button></div>{filtered.map(r=><button key={r.id} className={`library-item ${selected?.id===r.id?'selected':''}`} onClick={()=>setSelected(r)}><div className="doc-icon color-0"><Icon name="file"/></div><div><b>{r.name}</b><small>{r.date} · {r.duration}</small></div><span className={`pill ${r.status==='Ready'?'':'pill-processing'}`}>{r.status}</span></button>)}{!filtered.length&&<div className="empty">No transcripts match your search.</div>}</div><div className="transcript-panel">{selected?<><div className="transcript-top"><div><h2>{selected.name}</h2><p>{selected.date} <span>·</span> {selected.duration} <span>·</span> <i className={`status-dot ${selected.status==='Ready'?'ready':'processing'}`}/>{selected.status}{selected.language&&<span> · {languageName(selected.language)}</span>}{selected.truncated&&<span> · first 30 seconds only</span>}</p></div><button className="icon-button" onClick={()=>navigator.clipboard?.writeText(selected.text)}>▢</button></div><div className="transcript-meta"><span>TRANSCRIPT</span><button onClick={()=>navigator.clipboard?.writeText(selected.text)}>Copy text ↗</button></div><div className="transcript-body"><div className="speaker"><div className="speaker-avatar">S</div><div><b>Speaker 1</b><small>00:00</small></div></div><p>{selected.text}</p><div className="transcript-placeholder">{selected.status==='Processing'?'This recording is waiting for the transcription service. Add your backend URL in Settings to process audio.':'Transcript content is ready to review.'}</div></div><div className="transcript-actions"><button>◀</button><div><span className="audio-track"><i/></span><small>00:00 / {selected.duration}</small></div><button>▶</button><button>◖</button></div></>:<div className="empty">Choose a transcript to view it.</div>}</div></div></>}
     {page==='Settings'&&<><div className="page-title"><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><p>Manage your workspace and transcription connection.</p></div><div className="settings-card"><div className="settings-icon">⚙</div><div><h3>Backend connection</h3><p>Set the API endpoint for Whisper transcription and AWS storage.</p><label className="setting-label">API base URL</label><input className="settings-input" value={apiUrl} onChange={e=>setApiUrl(e.target.value)} placeholder="http://localhost:8000"/><small>Saved in this browser only. The backend must be running at this address.</small></div><button className="save-btn" onClick={()=>{localStorage.setItem('saywise-api-url',apiUrl);setNotice('API address saved')}}>Save settings</button></div><div className="settings-card"><div className="settings-icon">☁</div><div><h3>Storage & privacy</h3><p>Transcript records will be stored in DynamoDB when AWS is connected. Keep credentials in server environment variables.</p></div></div></>}
     </div></main>{notice&&<div className="toast">✓ &nbsp;{notice}</div>}</div>
+}
+
+export default function App() {
+  return window.location.pathname === '/workspace' ? <Workspace /> : <LoginPage />
 }
