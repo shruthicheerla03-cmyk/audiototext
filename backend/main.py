@@ -40,7 +40,7 @@ app.add_middleware(
 )
 
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(250 * 1024 * 1024)))
-SARVAM_TELUGU_MAX_SECONDS = 30
+SARVAM_MAX_SECONDS = 30
 ALLOWED_SUFFIXES = {".mp3", ".wav", ".m4a", ".mp4", ".mpeg", ".mpga", ".webm", ".ogg", ".flac", ".aac", ".aiff", ".opus", ".wma"}
 _model: Any = None
 
@@ -61,10 +61,10 @@ def get_table():
 
 def resolve_language(language: str) -> str | None:
     requested = (language or "auto").strip().casefold()
-    supported = {"te": "te", "telugu": "te", "en": "en", "english": "en"}
+    supported = {"te": "te", "telugu": "te", "hi": "hi", "hindi": "hi", "en": "en", "english": "en"}
     if requested in supported:
         return supported[requested]
-    raise HTTPException(422, "Unsupported transcription language. Choose Telugu or English.")
+    raise HTTPException(422, "Unsupported transcription language. Choose Telugu, Hindi, or English.")
 
 
 def normalize_audio(source: Path, destination: Path, max_duration: int | None = None) -> float:
@@ -101,23 +101,25 @@ def normalize_audio(source: Path, destination: Path, max_duration: int | None = 
     return frames / sample_rate
 
 
-def transcribe_telugu_with_sarvam(audio_path: Path) -> dict[str, str]:
+def transcribe_with_sarvam(audio_path: Path, language_code: str) -> dict[str, str]:
+    language_name = {"te": "Telugu", "hi": "Hindi"}[language_code]
+    sarvam_language = {"te": "te-IN", "hi": "hi-IN"}[language_code]
     api_key = os.getenv("SARVAM_API_KEY", "").strip()
     if not api_key:
-        raise HTTPException(503, "Telugu transcription needs SARVAM_API_KEY in backend/.env. English and Hindi continue to use local Whisper.")
+        raise HTTPException(503, f"{language_name} transcription needs SARVAM_API_KEY in backend/.env.")
     try:
         with audio_path.open("rb") as audio_file:
             response = httpx.post(
                 "https://api.sarvam.ai/speech-to-text",
                 headers={"api-subscription-key": api_key},
-                data={"model": "saaras:v4", "language_code": "te-IN", "mode": "transcribe"},
+                data={"model": "saaras:v4", "language_code": sarvam_language, "mode": "transcribe"},
                 files={"file": (audio_path.name, audio_file, "audio/wav")},
                 timeout=120.0,
             )
     except httpx.TimeoutException as exc:
-        raise HTTPException(504, "Sarvam took too long to transcribe this Telugu clip. Try again later.") from exc
+        raise HTTPException(504, f"Sarvam took too long to transcribe this {language_name} clip. Try again later.") from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(502, "Could not connect to Sarvam Telugu transcription. Check internet access and try again.") from exc
+        raise HTTPException(502, f"Could not connect to Sarvam {language_name} transcription. Check internet access and try again.") from exc
 
     if response.status_code == 403:
         raise HTTPException(503, "Sarvam rejected the API key. Check SARVAM_API_KEY in backend/.env.")
@@ -126,7 +128,7 @@ def transcribe_telugu_with_sarvam(audio_path: Path) -> dict[str, str]:
     if response.status_code == 429:
         raise HTTPException(503, "Sarvam rate limit reached. Wait briefly and try again.")
     if not response.is_success:
-        raise HTTPException(502, f"Sarvam Telugu transcription failed (HTTP {response.status_code}).")
+        raise HTTPException(502, f"Sarvam {language_name} transcription failed (HTTP {response.status_code}).")
     try:
         data = response.json()
         text = str(data.get("transcript", "")).strip()
@@ -134,7 +136,7 @@ def transcribe_telugu_with_sarvam(audio_path: Path) -> dict[str, str]:
     except (ValueError, AttributeError) as exc:
         raise HTTPException(502, "Sarvam returned an unreadable transcription response.") from exc
     if not text:
-        raise HTTPException(422, "Sarvam did not detect Telugu speech in the first 30 seconds of this recording.")
+        raise HTTPException(422, f"Sarvam did not detect {language_name} speech in the first 30 seconds of this recording.")
     return {"text": text, "language": detected}
 
 
@@ -166,11 +168,11 @@ def transcribe(file: UploadFile = File(...), language: str = Form("en")):
             raise HTTPException(500, "Could not prepare the uploaded audio for transcription.") from exc
         duration_seconds = normalize_audio(source_path, wav_path)
         source_duration_seconds = duration_seconds
-        if language_code == "te":
-            if duration_seconds > SARVAM_TELUGU_MAX_SECONDS:
+        if language_code in {"te", "hi"}:
+            if duration_seconds > SARVAM_MAX_SECONDS:
                 # Re-normalize only the first 30 seconds; the full upload remains local.
-                source_duration_seconds = normalize_audio(source_path, wav_path, SARVAM_TELUGU_MAX_SECONDS)
-            result = transcribe_telugu_with_sarvam(wav_path)
+                source_duration_seconds = normalize_audio(source_path, wav_path, SARVAM_MAX_SECONDS)
+            result = transcribe_with_sarvam(wav_path, language_code)
         else:
             try:
                 model = get_model()
@@ -184,19 +186,28 @@ def transcribe(file: UploadFile = File(...), language: str = Form("en")):
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     title = Path(file.filename or "Audio recording").stem
     transcript_text = result.get("text", "").strip()
+    # Whisper already returns timestamped segments. Keep Sarvam's request and
+    # response path unchanged; only include timing data when the model provides it.
+    segments = [
+        {"text": str(segment.get("text", "")).strip(), "startMs": int(round(float(segment.get("start", 0)) * 1000)), "endMs": int(round(float(segment.get("end", 0)) * 1000))}
+        for segment in (result.get("segments") or [])
+        if str(segment.get("text", "")).strip()
+    ]
     record = {
         "id": str(uuid.uuid4()),
         "title": title,
         "name": title,
         "durationSeconds": int(round(source_duration_seconds)),
         "sourceDurationSeconds": int(round(duration_seconds)),
-        "truncated": language_code == "te" and duration_seconds > SARVAM_TELUGU_MAX_SECONDS,
+        "sourceBytes": len(payload),
+        "truncated": language_code in {"te", "hi"} and duration_seconds > SARVAM_MAX_SECONDS,
         "createdAt": now,
         "status": "Ready",
         "language": language_code or "auto",
         "detectedLanguage": result.get("language", "unknown"),
         "text": transcript_text,
         "transcript": transcript_text,
+        "segments": segments,
     }
     table = get_table()
     if table:

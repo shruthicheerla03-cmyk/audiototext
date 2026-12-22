@@ -12,7 +12,11 @@ class FakeModel:
         assert task == "transcribe"
         with open(path, "rb") as audio:
             assert audio.read() == b"sample audio bytes"
-        return {"text": "A clear sample transcript.", "language": language or "en"}
+        return {
+            "text": "A clear sample transcript.",
+            "language": language or "en",
+            "segments": [{"text": "A clear sample transcript.", "start": 0.5, "end": 2.25}],
+        }
 
 
 def fake_normalizer(monkeypatch, duration=33.065):
@@ -59,8 +63,12 @@ def test_transcribe_returns_transcript(monkeypatch):
     assert response.json()["detectedLanguage"] == "en"
     assert response.json()["title"] == "sample"
     assert response.json()["durationSeconds"] == 33
+    assert response.json()["sourceBytes"] == len(b"sample audio bytes")
     assert response.json()["createdAt"].endswith("Z")
     assert response.json()["transcript"] == "A clear sample transcript."
+    assert response.json()["segments"] == [
+        {"text": "A clear sample transcript.", "startMs": 500, "endMs": 2250}
+    ]
     assert response.json()["status"] == "Ready"
 
 
@@ -139,13 +147,35 @@ def test_rejects_unknown_language_before_transcribing():
     assert response.status_code == 422
 
 
-def test_rejects_hindi_language():
+def test_hindi_uses_sarvam_and_caps_audio_at_30_seconds(monkeypatch):
+    monkeypatch.delenv("DYNAMODB_TABLE", raising=False)
+    monkeypatch.setenv("SARVAM_API_KEY", "test-key")
+    calls = fake_normalizer(monkeypatch, duration=33.065)
+    monkeypatch.setattr(main, "get_model", lambda: (_ for _ in ()).throw(AssertionError("Whisper must not run for Hindi")))
+
+    class Response:
+        status_code = 200
+        is_success = True
+        def json(self):
+            return {"transcript": "यह हिंदी परीक्षण है।", "language_code": "hi-IN"}
+
+    def fake_post(url, **kwargs):
+        assert url == "https://api.sarvam.ai/speech-to-text"
+        assert kwargs["data"] == {"model": "saaras:v4", "language_code": "hi-IN", "mode": "transcribe"}
+        return Response()
+
+    monkeypatch.setattr(main.httpx, "post", fake_post)
     response = client.post(
         "/transcribe",
         files={"file": ("sample.wav", b"sample audio bytes", "audio/wav")},
         data={"language": "hi"},
     )
-    assert response.status_code == 422
+    assert response.status_code == 200
+    assert calls == [None, 30]
+    assert response.json()["language"] == "hi"
+    assert response.json()["detectedLanguage"] == "hi-IN"
+    assert response.json()["durationSeconds"] == 30
+    assert response.json()["truncated"] is True
 
 
 def test_rejects_unsupported_extension():
