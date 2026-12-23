@@ -1,5 +1,84 @@
-.upload-tools{display:flex;align-items:center;gap:8px}
-.upload-tools select{height:38px;max-width:148px;border:1px solid #e8e6ed;background:#fff;border-radius:7px;padding:0 9px;color:#696875;font:500 11px 'DM Sans',sans-serif;outline:0}
-.upload-tools select:focus{border-color:#9a90e7}
-.upload-limit{font-size:10px;color:#7569cc;white-space:nowrap}
-@media(max-width:760px){.upload-tools{gap:6px}.upload-tools select{max-width:115px}.upload-tools .primary-btn{padding:10px;font-size:11px}}
+.upload-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.upload-tools select {
+  height: 42px;
+  min-width: 138px;
+  max-width: 186px;
+  border: 1px solid var(--border-default);
+  background-color: var(--bg-surface);
+  border-radius: var(--radius-md);
+  padding: 0 12px;
+  color: var(--ink-primary);
+  font: 500 12.5px/1.2 var(--font-body);
+  outline: 0;
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--transition), box-shadow var(--transition);
+  cursor: pointer;
+}
+
+.upload-tools select:hover {
+  border-color: var(--violet-500);
+}
+
+.upload-tools select:focus {
+  border-color: var(--violet-600);
+  box-shadow: 0 0 0 3px rgba(110, 62, 168, 0.14);
+}
+
+.upload-limit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--coral-600);
+  background: var(--peach-100);
+  border: 1px solid var(--peach-200);
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+/* Light-on-plum hero variant */
+.hero-upload .upload-tools select {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  backdrop-filter: blur(8px);
+}
+
+.hero-upload .upload-tools select option {
+  background: #2a153a;
+  color: #ffffff;
+}
+
+.hero-upload .upload-tools select:hover {
+  background-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.hero-upload .upload-limit {
+  color: #ffe3d3;
+  background: rgba(245, 190, 159, 0.18);
+  border-color: rgba(245, 190, 159, 0.36);
+}
+
+@media (max-width: 640px) {
+  .upload-tools {
+    width: 100%;
+    gap: 8px;
+  }
+  .upload-tools select {
+    flex: 1 1 140px;
+    max-width: none;
+  }
+  .upload-tools .primary-btn {
+    flex: 1 1 150px;
+    justify-content: center;
+  }
+}
